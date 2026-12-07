@@ -1,5 +1,12 @@
 # grill-with-ui
 
+> **Fork de [jasonku09/grill-with-ui](https://github.com/jasonku09/grill-with-ui)** com, na aba do visual:
+> painel da direita recolhível (Alt+P), pré-visualização Desktop/Mobile (390px), tela cheia (F / Esc)
+> e histórico de versões navegável (rolagem do mouse, `[` `]`, clique; "Restore vN" pede ao agente
+> para republicar uma versão antiga). Cada versão fica em `<session>/visuals/vN.html`.
+> Teste: `test/fork-ui.e2e.mjs`. Atualizar do autor: `git pull upstream main`.
+
+
 A skill for coding agents that moves a "grilling" design interview out of the terminal and
 onto a local browser page. The agent asks its questions as cards, each with lettered options
 and a highlighted recommendation. You answer them in any order, defer or reopen them, discuss

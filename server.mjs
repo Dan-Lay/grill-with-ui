@@ -56,6 +56,37 @@ const print = (obj) => process.stdout.write(JSON.stringify(obj) + "\n");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const die = (msg, code = 2) => { process.stderr.write(`grill: ${msg}\n`); process.exit(code); };
 // Atomic: a temp file in the same folder, then rename, so a reader never sees half a file.
+// ---- visual history (fork: Dan-Lay) ----
+// Every published version of visual.html is copied to <session>/visuals/v<N>.html, with
+// one line of metadata in visuals/index.json, so the page can browse and restore old versions.
+function snapshotVisual(session, v, { overwrite = true } = {}) {
+  try {
+    const n = Number(v && v.version);
+    if (!Number.isInteger(n) || n < 1) return;
+    const src = path.join(session, "visual.html");
+    if (!fs.existsSync(src)) return;
+    const dir = path.join(session, "visuals");
+    fs.mkdirSync(dir, { recursive: true });
+    const dest = path.join(dir, `v${n}.html`);
+    if (overwrite || !fs.existsSync(dest)) fs.copyFileSync(src, dest);
+    const idxFile = path.join(dir, "index.json");
+    let idx = [];
+    try { idx = JSON.parse(fs.readFileSync(idxFile, "utf8")); if (!Array.isArray(idx)) idx = []; } catch { idx = []; }
+    const meta = { version: n, note: v.note || "", at: v.at || new Date().toISOString(), kind: v.kind || "prototype" };
+    const i = idx.findIndex((e) => e && e.version === n);
+    if (i >= 0) { if (overwrite) idx[i] = meta; } else idx.push(meta);
+    idx.sort((a, b) => a.version - b.version);
+    writeJson(idxFile, idx);
+  } catch { /* history is best effort; never break a patch or a page load */ }
+}
+function visualHistory(session) {
+  const dir = path.join(session, "visuals");
+  let idx = [];
+  try { idx = JSON.parse(fs.readFileSync(path.join(dir, "index.json"), "utf8")); } catch { idx = []; }
+  if (!Array.isArray(idx)) idx = [];
+  return idx.filter((e) => e && Number.isInteger(e.version) && fs.existsSync(path.join(dir, `v${e.version}.html`)));
+}
+
 function writeJson(file, obj) {
   const text = JSON.stringify(obj, null, 2) + "\n";
   const tmp = `${file}.${process.pid}.tmp`;
@@ -353,6 +384,17 @@ function cmdServe(o) {
     }
     if (req.method === "GET" && pathname === "/listener") return json(res, 200, listenerOf(session, selfListening));
     if (req.method === "GET" && pathname === "/events") return send(res, 200, fs.existsSync(events) ? fs.readFileSync(events) : "", "application/x-ndjson");
+    if (req.method === "GET" && pathname === "/visuals") {
+      // the current version may predate this fork: copy it now if it has no snapshot yet
+      try { const st = JSON.parse(fs.readFileSync(stateFile, "utf8")); if (st && st.visual && !st.visual.drawing) snapshotVisual(session, st.visual, { overwrite: false }); } catch { /* no state yet */ }
+      return json(res, 200, { versions: visualHistory(session) });
+    }
+    if (req.method === "GET" && pathname === "/visual" && /^v?\d+$/.test(u.searchParams.get("h") || "")) {
+      const n = Number(String(u.searchParams.get("h")).replace(/^v/, ""));
+      const snap = path.join(session, "visuals", `v${n}.html`);
+      if (!fs.existsSync(snap)) return json(res, 404, { error: "no such version" });
+      return send(res, 200, fs.readFileSync(snap), "text/html; charset=utf-8", { "content-security-policy": "sandbox allow-scripts" });
+    }
     if (req.method === "GET" && pathname === "/visual") {
       const visual = path.join(session, "visual.html"); // written only by the agent; shown by the page in a sandboxed iframe
       if (!fs.existsSync(visual)) return json(res, 404, { error: "no visual" });
@@ -794,6 +836,8 @@ function cmdPatch(o) {
   }
   let bytes;
   try { bytes = writeJson(file, next); } catch (e) { die(`could not write state.json: ${e.code || oneLine(e.message)}`, 1); }
+  { const was = isObj(state.visual) ? state.visual.version : undefined; const now = isObj(next.visual) ? next.visual.version : undefined;
+    if (now !== was && Number(now) >= 1) snapshotVisual(session, next.visual); }
   // One short line, never the state itself: keeping the state out of the agent's context is the point.
   const qs = next.questions;
   print({ ok: true, questions: qs.length, open: qs.filter(isOpen).length, handled: Number(next.agent && next.agent.handled) || 0, bytes });

@@ -364,6 +364,17 @@ keeps answering and sending while the subagent draws.
    `"visual": { "drawing": null, "thread": [{ "who": "agent", "text": … }] }` saying so. Do
    not bump either way. Return to listening so the user can retry.
 
+### Version history and restore (local fork)
+
+Every `patch` that bumps `visual.version` copies `visual.html` to `<session>/visuals/v<N>.html`
+and records `{version, note, at}` in `visuals/index.json`; the page lists them so the user
+can scroll through and view old versions. Never edit or delete files in `visuals/`.
+When visual feedback says **"Restore vN as the base"**, treat it as a redraw whose result is
+`visuals/vN.html`: copy that file over `visual.html` (no subagent needed), apply any other
+feedback in the same send on top of it, then patch `"visual": { "version": <version + 1>,
+"note": "restored from vN…" }` as usual. If the file is missing, say so in the visual
+thread and ask what to keep.
+
 ### Subagent or inline
 
 The page has a **Use subagent** checkbox beside Visualize, checked by default. Every draw
