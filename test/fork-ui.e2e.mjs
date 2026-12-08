@@ -103,6 +103,25 @@ try {
   await page.locator('.vh-item[data-v="2"]').click();
   await page.frameLocator("#visual-frame").locator("#content", { hasText: "Version two" }).waitFor();
 
+  // progress tracker: automatic stages + agent steps + stall warning
+  await page.locator("#tracker .stage").first().waitFor();
+  assert.match(await page.locator("#tracker").textContent(), /Interview · round 1 · 0\/1/);
+  assert.match(await page.locator("#tracker").textContent(), /Visual · v3/);
+  const old = new Date(Date.now() - 4 * 60 * 1000).toISOString();
+  patch({ visual: { drawing: { seq: 1 } }, steps: { title: "Drawing v4", items: [{ label: "Read state", status: "done" }, { label: "Layout", status: "active" }, { label: "Components", status: "todo" }] } });
+  await page.waitForFunction(() => /1\/3/.test(document.querySelector("#tracker").textContent) && /Layout/.test(document.querySelector("#tracker").textContent));
+  assert.match(await page.locator("#visual-strip .right").textContent(), /step 2\/3 Layout/);
+  if (shots) await page.screenshot({ path: join(shots, "6-tracker-drawing.png") });
+  // backdate both the draw and the steps: the page should call it out
+  const st = JSON.parse(readFileSync(join(session, "state.json"), "utf8")); st.visual.drawing.since = old; st.steps.at = old; writeFileSync(join(session, "state.json"), JSON.stringify(st));
+  await page.waitForTimeout(6000);
+  await page.waitForFunction(() => /may be stuck/.test(document.querySelector("#tracker").textContent), null, { timeout: 15000 });
+  if (shots) await page.screenshot({ path: join(shots, "7-tracker-stalled.png") });
+  // file activity clears it
+  writeFileSync(join(session, "visual.html"), html("Version four (drawing)", "#fff"));
+  await page.waitForFunction(() => !/may be stuck/.test(document.querySelector("#tracker").textContent) && /Last activity/.test(document.querySelector("#tracker").textContent), null, { timeout: 15000 });
+  await page.keyboard.press("Alt+t"); assert.equal(await page.locator("#tracker").isVisible(), false); await page.keyboard.press("Alt+t");
+
   assert.deepEqual(errors, []);
   console.log("fork ui e2e: passed (history+wheel, restore, panel toggle, mobile, full screen, prefs, local fallback)");
 } finally { await browser?.close(); child.kill(); }

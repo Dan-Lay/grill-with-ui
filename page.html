@@ -119,6 +119,29 @@
   #visual-wait[hidden], #visual-frame[hidden] { display: none; }
 
 
+
+  /* ---- fork (Dan-Lay): progress tracker (automatic macro stages + steps the agent reports) ---- */
+  #tracker { flex-basis: 100%; display: none; align-items: center; gap: 10px 18px; flex-wrap: wrap; padding-top: 8px; font-size: 12px; color: var(--ink-2); }
+  #tracker.show { display: flex; }
+  #tracker .stages { display: flex; align-items: center; gap: 6px; }
+  #tracker .stage { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 6px; border: 1px solid var(--rule); border-radius: 999px; background: var(--bg); white-space: nowrap; }
+  #tracker .stage .ic { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; border: 1.5px solid var(--ink-3); color: var(--ink-3); }
+  #tracker .stage.done .ic { background: var(--ok); border-color: var(--ok); color: #fff; }
+  #tracker .stage.active { border-color: var(--stage); color: var(--ink); font-weight: 600; }
+  #tracker .stage.active .ic { border-color: var(--stage); color: var(--stage); }
+  #tracker .sep { width: 14px; height: 1px; background: var(--rule); }
+  #tracker .bar { position: relative; width: 120px; height: 6px; border-radius: 3px; background: var(--rule); overflow: hidden; display: inline-block; vertical-align: middle; }
+  #tracker .bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ok); border-radius: 3px; transition: width .3s; }
+  #tracker .bar.run > i { background: var(--stage); }
+  #tracker .steps { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-left: 14px; border-left: 1px solid var(--rule); }
+  #tracker .steps .st-title { font-weight: 600; color: var(--ink); }
+  #tracker .step { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-3); white-space: nowrap; }
+  #tracker .step.done { color: var(--ok); } #tracker .step.active { color: var(--stage); font-weight: 600; } #tracker .step.blocked { color: var(--accent); }
+  #tracker .step .spin { width: 10px; height: 10px; }
+  #tracker .stage.blocked { border-color: var(--accent); color: var(--accent); } #tracker .stage.blocked .ic { border-color: var(--accent); color: var(--accent); }
+  #tracker .live { color: var(--ink-3); } #tracker .live.stalled { color: var(--accent); font-weight: 600; }
+  #tracker-toggle { font-size: 12px; padding: 4px 9px; border-radius: 6px; }
+  body.tracker-off #tracker { display: none; }
   /* ---- fork (Dan-Lay): collapsible right panel, full screen + viewport preview, version history ---- */
   body.aside-off { grid-template-columns: 260px minmax(0, 1fr) 0; }
   body.aside-off aside { display: none; }
@@ -323,6 +346,7 @@
   <button id="visualize" type="button" hidden>Visualize</button>
   <span id="subagent-opt" hidden><input type="checkbox" id="use-subagent" checked><label for="use-subagent">Use subagent</label><span id="subagent-info" class="info" tabindex="0" role="img" aria-label="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster." data-tip="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster.">i</span></span>
   <span class="status"><span class="dot" id="agent-dot"></span><span id="agent-status">connecting…</span></span>
+  <button id="tracker-toggle" type="button" title="Show or hide the progress bar (Alt+T)">Progress</button>
   <button id="aside-toggle" type="button" title="Hide or show the right panel (Alt+P)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 2.5v11" stroke="currentColor" stroke-width="1.4"/></svg><span>Panel</span></button>
   <button id="theme-toggle" type="button" data-mode="system">
     <svg class="i-system" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.7a6.3 6.3 0 0 1 0 12.6z" fill="currentColor"/></svg>
@@ -330,6 +354,7 @@
     <svg class="i-dark" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
   </button>
   <div id="progress"></div>
+  <div id="tracker" aria-label="Progress"></div>
 </header>
 <nav id="nav"><div class="empty">Connecting…</div></nav>
 <main id="main"></main>
@@ -596,7 +621,7 @@ async function explore(id) {
 }
 
 // ---- rendering ----
-function render() { withThreadScroll(() => withInputs(() => { document.body.classList.toggle("visualize", activeView() === "visualize"); renderBanner(); renderHeader(); renderNav(); renderMain(); renderVisual(); renderAside(); renderFooter(); })); }
+function render() { withThreadScroll(() => withInputs(() => { document.body.classList.toggle("visualize", activeView() === "visualize"); renderBanner(); renderHeader(); renderTracker(); renderNav(); renderMain(); renderVisual(); renderAside(); renderFooter(); })); }
 function tick() { renderStatus(); renderSend(); }
 function withInputs(fn) {
   const act = document.activeElement; const keep = act && act.tagName === "TEXTAREA" ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
@@ -686,7 +711,7 @@ function renderVisual() {
     <span class="tools"><button type="button" id="vh-toggle" class="${ui.histOff ? "" : "on"}" title="Show or hide the version list (scroll it with the mouse wheel)">Versions</button>
       <span class="seg"><button type="button" id="vp-desktop" class="${ui.vp === "mobile" ? "" : "on"}" title="Full-width preview">Desktop</button><button type="button" id="vp-mobile" class="${ui.vp === "mobile" ? "on" : ""}" title="390px-wide preview">Mobile</button></span>
       <button type="button" id="vis-full" title="${isFull() ? "Exit full screen (Esc)" : "Full screen (F)"}">${isFull() ? "Exit full screen" : "Full screen"}</button></span>
-    <span class="right">${busy ? `<span class="spin"></span> regenerating…` : lk ? "" : `<a href="#" id="regen"${regenTitle ? ` title="${esc(regenTitle)}"` : ""}>Regenerate</a>`}</span>`;
+    <span class="right">${busy ? `<span class="spin"></span> regenerating…${drawLine()}` : lk ? "" : `<a href="#" id="regen"${regenTitle ? ` title="${esc(regenTitle)}"` : ""}>Regenerate</a>`}</span>`;
   const r = $("regen"); if (r) r.onclick = (e) => { e.preventDefault(); visualize(); };
   $("vh-toggle").onclick = () => { ui.histOff = !ui.histOff; saveUi(); applyUi(); renderVisual(); };
   $("vp-desktop").onclick = () => { ui.vp = "desktop"; saveUi(); applyUi(); renderVisual(); };
@@ -929,7 +954,7 @@ let ui = (() => { try { return Object.assign({}, UI_DEFAULT, JSON.parse(localSto
 function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch {} }
 function applyUi() {
   const b = document.body;
-  b.classList.toggle("aside-off", !!ui.asideOff); b.classList.toggle("hist-off", !!ui.histOff); b.classList.toggle("vp-mobile", ui.vp === "mobile");
+  b.classList.toggle("aside-off", !!ui.asideOff); b.classList.toggle("hist-off", !!ui.histOff); b.classList.toggle("vp-mobile", ui.vp === "mobile"); b.classList.toggle("tracker-off", !!ui.trackerOff); const tt = $("tracker-toggle"); if (tt) tt.setAttribute("aria-pressed", ui.trackerOff ? "false" : "true");
   const t = $("aside-toggle"); if (t) { t.setAttribute("aria-pressed", ui.asideOff ? "true" : "false"); t.querySelector("span").textContent = ui.asideOff ? "Show panel" : "Hide panel"; }
 }
 function toggleAside() { ui.asideOff = !ui.asideOff; saveUi(); applyUi(); }
@@ -1035,6 +1060,61 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "[" || e.key === "PageDown") { e.preventDefault(); stepVersion(1); }
   else if (e.key === "]" || e.key === "PageUp") { e.preventDefault(); stepVersion(-1); }
 });
+
+// ---- fork (Dan-Lay): progress tracker ----
+// Liveness while a draw runs: the page re-reads visual.html every few seconds and notes when it
+// last changed. With the steps' own time, that tells "working" from "stuck" for any agent.
+const ACT = { len: -1, changed: 0, timer: null };
+const STALL_MS = 3 * 60 * 1000;
+async function watchDraw() {
+  if (!isVisualizing()) { ACT.len = -1; ACT.changed = 0; return; }
+  try { const r = await fetch(withToken(`/visual?v=probe${Date.now()}`), { cache: "no-store" }); const t = r.ok ? await r.text() : "";
+    if (t.length !== ACT.len) { if (ACT.len !== -1) ACT.changed = Date.now(); ACT.len = t.length; } } catch {}
+}
+setInterval(() => { if (isVisualizing()) watchDraw().then(() => { renderTracker(); if (activeView() === "visualize") renderVisual(); }); else if (ACT.len !== -1) { ACT.len = -1; ACT.changed = 0; } }, 4000);
+function lastActivity() {
+  const d = drawing(); const st = S && S.steps;
+  return Math.max(d && d.since ? Date.parse(d.since) || 0 : 0, st && st.at ? Date.parse(st.at) || 0 : 0, ACT.changed || 0);
+}
+function drawLine() {
+  const d = drawing(); const st = S && S.steps; const items = st && Array.isArray(st.items) ? st.items : [];
+  const done = items.filter((i) => i && i.status === "done").length; const cur = items.find((i) => i && i.status === "active");
+  const last = lastActivity(); const stalled = last && Date.now() - last > STALL_MS;
+  return (d && d.since ? ` ${fmtMs(Date.now() - Date.parse(d.since))}` : "") + (items.length ? ` · step ${Math.min(done + 1, items.length)}/${items.length}${cur ? " " + esc(cur.label) : ""}` : "")
+    + (stalled ? ` · <b style="color:var(--accent)">no activity for ${fmtMs(Date.now() - last)}</b>` : "");
+}
+const ago = (t) => (t ? fmtMs(Date.now() - t) : "");
+
+// Macro stages come from the state itself, so they work with any agent. Finer steps come from
+// state.steps, which the agent patches: {"title","items":[{"label","status":"done|active|todo|blocked"}]}.
+const STEP_ICON = { done: "✓", active: "", todo: "○", blocked: "!" };
+function renderTracker() {
+  const el = $("tracker"); if (!el || !S) return;
+  const all = qs(); const settled = all.filter((q) => !isOpen(q)).length;
+  const fin = !!S.finished; const v = visual();
+  const drawingNow = isVisualizing(); const finishing = isFinishing() || (!fin && S.agent && S.agent.status === "working" && pendingOfType("finish").length > 0);
+  const interview = { label: all.length ? `Interview · round ${curRound()} · ${settled}/${all.length}` : "Interview", state: fin || (all.length && settled === all.length && (v || finishing)) ? "done" : "active", pct: all.length ? Math.round((settled / all.length) * 100) : 0 };
+  const d = drawing(); const last = lastActivity(); const stalled = drawingNow && last && Date.now() - last > STALL_MS;
+  const vis = { label: (hasVisual() ? `Visual · v${v.version}` : "Visual") + (drawingNow && d && d.since ? ` · drawing ${fmtMs(Date.now() - Date.parse(d.since))}` : ""), state: drawingNow ? (stalled ? "blocked" : "active") : d && drawStuck() ? "blocked" : hasVisual() ? "done" : "todo" };
+  if (!drawingNow && d && drawStuck()) vis.label += " · draw stuck over 10 min";
+  const doc = { label: "Design doc", state: fin ? "done" : finishing ? "active" : "todo" };
+  const stage = (x, extra = "") => `<span class="stage ${x.state}"><span class="ic">${x.state === "done" ? "✓" : x.state === "active" ? `<span class="spin" style="width:9px;height:9px"></span>` : x.state === "blocked" ? "!" : ""}</span>${esc(x.label)}${extra}</span>`;
+  const ibar = all.length ? ` <span class="bar${interview.state === "done" ? "" : " run"}" title="${interview.pct}% settled"><i style="width:${interview.pct}%"></i></span>` : "";
+  let html = `<span class="stages">${stage(interview, ibar)}<span class="sep"></span>${stage(vis)}<span class="sep"></span>${stage(doc)}</span>`;
+  const st = S.steps && typeof S.steps === "object" ? S.steps : null;
+  const items = st && Array.isArray(st.items) ? st.items.filter((i) => i && typeof i.label === "string") : [];
+  if (items.length) {
+    const done = items.filter((i) => i.status === "done").length; const pct = Math.round((done / items.length) * 100);
+    const allDone = done === items.length;
+    html += `<span class="steps">${st.title ? `<span class="st-title">${esc(st.title)}</span>` : ""}<span class="bar${allDone ? "" : " run"}" title="${done}/${items.length} steps"><i style="width:${pct}%"></i></span><span>${done}/${items.length}</span>`
+      + items.map((i) => { const k = ["done", "active", "blocked"].includes(i.status) ? i.status : "todo";
+        return `<span class="step ${k}">${k === "active" ? `<span class="spin"></span>` : STEP_ICON[k]} ${esc(i.label)}</span>`; }).join("") + `</span>`;
+  }
+  if (drawingNow) html += `<span class="live${stalled ? " stalled" : ""}">${stalled ? `No activity for ${ago(last)}: the draw may be stuck. Try Regenerate.` : last ? `Last activity ${ago(last)} ago` : ""}</span>`;
+  el.innerHTML = html; el.classList.add("show");
+}
+$("tracker-toggle").onclick = () => { ui.trackerOff = !ui.trackerOff; saveUi(); applyUi(); };
+document.addEventListener("keydown", (e) => { if (e.altKey && (e.code === "KeyT" || e.key === "t" || e.key === "T")) { e.preventDefault(); $("tracker-toggle").click(); } });
 $("aside-toggle").onclick = toggleAside;
 applyUi();
 poll();

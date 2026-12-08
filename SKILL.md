@@ -325,6 +325,7 @@ keeps answering and sending while the subagent draws.
    > else stable:
    > - Q3 answered B: the discussion panel moves to the right third
    > - feedback: "make the sidebar collapsible"
+   > Report progress as visual-brief.md's Progress section says.
    > Write `<session>/visual.html` and reply with ONE line saying what the visual now
    > shows (or what changed).
 
@@ -363,6 +364,17 @@ keeps answering and sending while the subagent draws.
    failed and Visualize can be clicked again; on a redraw patch
    `"visual": { "drawing": null, "thread": [{ "who": "agent", "text": … }] }` saying so. Do
    not bump either way. Return to listening so the user can retry.
+
+### Progress steps (local fork)
+
+The page header shows three automatic stages (Interview, Visual, Design doc) and, when
+present, `steps`: `{"title": "…", "items": [{"label": "…", "status": "done|active|todo|blocked"}]}`
+(the patch stamps `steps.at`). Whenever a send will take you more than a minute (a long
+answer, the Finish doc, an inline draw), patch `steps` first with 3 to 6 macro steps and
+update it as each step starts; mark all `done` at the end. A drawing subagent reports its own
+steps (see `visual-brief.md`); add to its prompt: "Report progress as visual-brief.md's
+Progress section says". The page warns "no activity" after 3 minutes with no step change
+and no change to `visual.html`, so update at least that often on long work.
 
 ### Version history and restore (local fork)
 

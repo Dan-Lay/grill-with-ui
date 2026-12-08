@@ -69,3 +69,18 @@ shows, or for a redraw what changed, naming question ids ("v3: discussion panel 
 per Q3, sidebar collapsible per feedback"). The interviewer copies it into the version note.
 For an inline draw, use that line as the version note and complete the send under
 [Subagent or inline](SKILL.md#subagent-or-inline).
+
+## Progress (local fork)
+
+The user watches a progress bar on the page while you draw. Report your milestones with
+small patches that hold **only** `steps` (never touch other fields):
+
+```sh
+echo '{"steps":{"title":"Drawing v<N+1>","items":[{"label":"Read state","status":"done"},{"label":"Layout","status":"active"},{"label":"Components","status":"todo"},{"label":"States","status":"todo"},{"label":"Check","status":"todo"}]}}' | node <SKILL>/server.mjs patch --session <session>
+```
+
+Use 4 to 6 macro steps that fit the draw. Patch when each one starts, and mark them all
+`done` right before you reply. `<SKILL>` is the folder this brief is in. Write `visual.html`
+in a few passes rather than one at the very end when you can, so the page can see the file
+moving; if you are blocked, set that step to `"blocked"`.
+

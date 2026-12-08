@@ -677,6 +677,7 @@ function applyPatch(state, p, now) {
     else if (k === "visual") out.visual = mergeOne(out.visual, v, "visual", VISUAL_APPENDS);
     else if (k === "questions") out.questions = patchQuestions(out.questions, v);
     else if (k === "terms") out.terms = patchTerms(out.terms, v);
+    else if (k === "steps" && isObj(v)) out.steps = { ...clean(v), at: now }; // fork: when progress last moved
     else out[k] = clean(v);
   }
   return out;
@@ -716,6 +717,13 @@ function validateState(s) {
     check(s.agent, "status", (v) => v === "waiting" || v === "working", 'agent.status must be "waiting" or "working"');
     check(s.agent, "since", str, "agent.since must be an ISO time string");
     check(s.agent, "handled", count, "agent.handled must be a whole number (the seq of the last handled send)");
+  }
+  if ("steps" in s) { // fork: progress the agent reports; the page shows it as a bar of checks
+    need(isObj(s.steps), 'steps must be an object ({"title","items":[{"label","status"}]})');
+    texts(s.steps, ["title"], "steps");
+    need(Array.isArray(s.steps.items), "steps.items must be an array");
+    s.steps.items.forEach((i, n) => need(isObj(i) && str(i.label) && (i.status === undefined || ["done", "active", "todo", "blocked"].includes(i.status)),
+      `steps.items[${n}] must be {"label":"…","status":"done"|"active"|"todo"|"blocked"}`));
   }
   if ("terms" in s) {
     need(Array.isArray(s.terms), "terms must be an array");
